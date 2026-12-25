@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product item with stock, cost price (HPP), selling price, and product-level discount.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "description": "Stock keeping unit code" },
+        "name": { "type": "string", "description": "Product display name" },
+        "category": { "type": "string", "description": "Product category label" },
+        "unit": { "type": "string", "description": "Unit label such as pcs, cup, box" },
+        "costPrice": { "type": "number", "description": "Purchase/COGS price per unit in IDR" },
+        "sellPrice": { "type": "number", "description": "Selling price per unit in IDR" },
+        "discountPercent": { "type": "number", "description": "Per-product discount percentage (0-100)" },
+        "stock": { "type": "integer", "description": "Current stock quantity" },
+        "minStock": { "type": "integer", "description": "Low-stock alert threshold" },
+        "active": { "type": "boolean", "description": "Whether product appears in POS catalog" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["sku", "name", "category", "unit", "costPrice", "sellPrice", "discountPercent", "stock", "minStock", "active", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Registered customer or loyalty member with tier-based automatic discount.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full customer name" },
+        "phone": { "type": "string", "description": "WhatsApp/phone number" },
+        "tier": { "type": "string", "enum": ["REGULER", "SILVER", "GOLD", "PLATINUM"], "description": "Membership tier" },
+        "discountPercent": { "type": "number", "description": "Automatic member discount percentage (0-100)" },
+        "points": { "type": "integer", "description": "Accumulated loyalty points" },
+        "totalSpent": { "type": "number", "description": "Cumulative purchase total in IDR" },
+        "notes": { "type": "string", "description": "Optional customer notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["name", "phone", "tier", "discountPercent", "points", "totalSpent", "notes", "createdAt", "updatedAt"]
+    },
+    "PosTransaction": {
+      "title": "PosTransaction",
+      "description": "Completed POS sale receipt containing line items, taxes, discounts, payment method, and profit metrics.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string", "description": "Unique receipt invoice code" },
+        "customerId": { "type": "string", "description": "Linked customer ID or empty string" },
+        "customerName": { "type": "string", "description": "Customer name snapshot" },
+        "customerPhone": { "type": "string", "description": "Customer phone snapshot for WhatsApp receipt" },
+        "items": { "type": "array", "description": "Bounded list of sold line item maps (max 100)" },
+        "itemCount": { "type": "integer", "description": "Total unit quantity sold" },
+        "subtotal": { "type": "number", "description": "Gross item subtotal before discounts" },
+        "productDiscount": { "type": "number", "description": "Total product-level discount" },
+        "memberDiscount": { "type": "number", "description": "Automatic member tier discount" },
+        "manualDiscount": { "type": "number", "description": "Cashier manual discount" },
+        "taxPercent": { "type": "number", "description": "Applied tax percentage" },
+        "taxAmount": { "type": "number", "description": "Calculated tax amount in IDR" },
+        "taxInclusive": { "type": "boolean", "description": "Whether tax is included in price" },
+        "totalAmount": { "type": "number", "description": "Grand total charged in IDR" },
+        "costOfGoodsTotal": { "type": "number", "description": "Total HPP/COGS for profit calculation" },
+        "grossProfit": { "type": "number", "description": "Net sales minus HPP in IDR" },
+        "paymentMethod": { "type": "string", "enum": ["TUNAI", "QRIS", "TRANSFER", "E_WALLET", "KARTU_DEBIT", "KARTU_KREDIT"], "description": "Payment method used" },
+        "amountPaid": { "type": "number", "description": "Amount tendered by customer" },
+        "changeAmount": { "type": "number", "description": "Change returned to customer" },
+        "notes": { "type": "string", "description": "Optional transaction note" },
+        "dateYmd": { "type": "string", "description": "Transaction date in yyyy-MM-dd" },
+        "monthYm": { "type": "string", "description": "Transaction month in yyyy-MM" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["receiptNumber", "customerId", "customerName", "customerPhone", "items", "itemCount", "subtotal", "productDiscount", "memberDiscount", "manualDiscount", "taxPercent", "taxAmount", "taxInclusive", "totalAmount", "costOfGoodsTotal", "grossProfit", "paymentMethod", "amountPaid", "changeAmount", "notes", "dateYmd", "monthYm", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Audit log of inventory incoming (IN), outgoing (OUT), and adjustment (ADJUST) quantities.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "description": "Related product document ID" },
+        "productName": { "type": "string", "description": "Product name snapshot" },
+        "movementType": { "type": "string", "enum": ["IN", "OUT", "ADJUST"], "description": "Movement direction" },
+        "quantity": { "type": "integer", "description": "Quantity moved (positive integer)" },
+        "unitCost": { "type": "number", "description": "Unit cost value in IDR" },
+        "note": { "type": "string", "description": "Reason or supplier note" },
+        "reference": { "type": "string", "description": "Receipt or purchase reference" },
+        "dateYmd": { "type": "string", "description": "Date in yyyy-MM-dd" },
+        "monthYm": { "type": "string", "description": "Month in yyyy-MM" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp when edited" }
+      },
+      "required": ["productId", "productName", "movementType", "quantity", "unitCost", "note", "reference", "dateYmd", "monthYm", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operational expense record used for automatic net profit and loss calculation and optional cash drawer deduction.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Expense title" },
+        "category": { "type": "string", "description": "Expense category such as Beli Stok Habis, Iuran Bulanan, Listrik, Gaji Karyawan" },
+        "amount": { "type": "number", "description": "Expense amount in IDR" },
+        "note": { "type": "string", "description": "Optional expense note" },
+        "paidFromDrawer": { "type": "boolean", "description": "Whether the expense was paid from the cashier cash drawer" },
+        "dateYmd": { "type": "string", "description": "Date in yyyy-MM-dd" },
+        "monthYm": { "type": "string", "description": "Month in yyyy-MM" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["title", "category", "amount", "note", "dateYmd", "monthYm", "createdAt", "updatedAt"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Cashier shift record tracking opening cash, sales, drawer expenses, actual counted cash, and variance.",
+      "type": "object",
+      "properties": {
+        "cashierName": { "type": "string", "description": "Name of cashier operating the shift" },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED"], "description": "Current shift status" },
+        "openingCash": { "type": "number", "description": "Initial cash float placed in drawer" },
+        "expectedCash": { "type": "number", "description": "System-calculated expected cash in drawer" },
+        "actualCash": { "type": "number", "description": "Physically counted cash when closing shift" },
+        "cashSales": { "type": "number", "description": "Total cash sales during shift" },
+        "nonCashSales": { "type": "number", "description": "Total non-cash digital sales during shift" },
+        "drawerExpenses": { "type": "number", "description": "Total expenses deducted from cash drawer during shift" },
+        "variance": { "type": "number", "description": "Difference between actualCash and expectedCash" },
+        "txCount": { "type": "integer", "description": "Transaction count during shift" },
+        "notes": { "type": "string", "description": "Optional opening or closing notes" },
+        "openedAtMillis": { "type": "integer", "description": "Epoch milliseconds when shift opened" },
+        "closedAtMillis": { "type": "integer", "description": "Epoch milliseconds when shift closed (0 if open)" },
+        "dateYmd": { "type": "string", "description": "Date in yyyy-MM-dd" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["cashierName", "status", "openingCash", "expectedCash", "actualCash", "cashSales", "nonCashSales", "drawerExpenses", "variance", "txCount", "notes", "openedAtMillis", "closedAtMillis", "dateYmd", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Merchant store identity, tax rules, global discount, theme/font preferences, and thermal printer configuration.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "description": "Store name printed on receipts" },
+        "storeAddress": { "type": "string", "description": "Store address printed on receipts" },
+        "storePhone": { "type": "string", "description": "Store phone/WhatsApp number" },
+        "receiptFooter": { "type": "string", "description": "Thank you footer message" },
+        "taxEnabled": { "type": "boolean", "description": "Whether tax is active" },
+        "taxPercent": { "type": "number", "description": "Tax rate percentage (0-100)" },
+        "taxInclusive": { "type": "boolean", "description": "Whether prices include tax" },
+        "globalDiscountPercent": { "type": "number", "description": "Default store-wide discount percentage" },
+        "paperWidthMm": { "type": "integer", "description": "Thermal printer paper width (58 or 80)" },
+        "printerName": { "type": "string", "description": "Paired Bluetooth printer name" },
+        "printerAddress": { "type": "string", "description": "Paired Bluetooth printer MAC address" },
+        "themeKey": { "type": "string", "enum": ["EMERALD", "OCEAN", "SUNSET", "BERRY"], "description": "Selected UI color theme" },
+        "fontKey": { "type": "string", "enum": ["JAKARTA", "POPPINS", "NUNITO", "SORA"], "description": "Selected UI typography font family" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["storeName", "storeAddress", "storePhone", "receiptFooter", "taxEnabled", "taxPercent", "taxInclusive", "globalDiscountPercent", "paperWidthMm", "printerName", "printerAddress", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Merchant-isolated product catalog and live inventory counts"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Merchant-isolated customer directory and membership discounts"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/PosTransaction" },
+      "description": "Merchant-isolated POS sales receipts and daily financial records"
+    },
+    "/users/{userId}/stock_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Merchant-isolated incoming and outgoing stock audit log (editable and deletable by owner)"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Merchant-isolated operating expenses for automated P&L and cash drawer tracking"
+    },
+    "/users/{userId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Merchant-isolated cashier shift sessions comparing drawer cash vs system cash"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Merchant-isolated store, tax, discount, theme, font, and 58mm/80mm printer settings"
+    }
+  }
+}

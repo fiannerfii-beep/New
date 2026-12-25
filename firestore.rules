@@ -1,0 +1,280 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateYmd(v) {
+      return v is string && v.size() == 10 && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthYm(v) {
+      return v is string && v.size() == 7 && v.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isNonNegNumber(v) {
+      return (v is int || v is float) && v >= 0;
+    }
+
+    function isPercent(v) {
+      return (v is int || v is float) && v >= 0 && v <= 100;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidProduct(data) {
+      return data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24 &&
+             isNonNegNumber(data.costPrice) && data.costPrice <= 1000000000 &&
+             isNonNegNumber(data.sellPrice) && data.sellPrice <= 1000000000 &&
+             isPercent(data.discountPercent) &&
+             data.stock is int && data.stock >= 0 && data.stock <= 10000000 &&
+             data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000 &&
+             data.active is bool &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.tier in ['REGULER', 'SILVER', 'GOLD', 'PLATINUM'] &&
+             isPercent(data.discountPercent) &&
+             data.points is int && data.points >= 0 && data.points <= 100000000 &&
+             isNonNegNumber(data.totalSpent) && data.totalSpent <= 100000000000 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 60 &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 120 &&
+             data.customerPhone is string && data.customerPhone.size() <= 30 &&
+             data.items is list && data.items.size() <= 100 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100000 &&
+             isNonNegNumber(data.subtotal) &&
+             isNonNegNumber(data.productDiscount) &&
+             isNonNegNumber(data.memberDiscount) &&
+             isNonNegNumber(data.manualDiscount) &&
+             isPercent(data.taxPercent) &&
+             isNonNegNumber(data.taxAmount) &&
+             data.taxInclusive is bool &&
+             isNonNegNumber(data.totalAmount) &&
+             isNonNegNumber(data.costOfGoodsTotal) &&
+             (data.grossProfit is int || data.grossProfit is float) &&
+             data.paymentMethod in ['TUNAI', 'QRIS', 'TRANSFER', 'E_WALLET', 'KARTU_DEBIT', 'KARTU_KREDIT'] &&
+             isNonNegNumber(data.amountPaid) &&
+             isNonNegNumber(data.changeAmount) &&
+             data.notes is string && data.notes.size() <= 500 &&
+             isValidDateYmd(data.dateYmd) &&
+             isValidMonthYm(data.monthYm) &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidStockMovement(data) {
+      return data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+             data.movementType in ['IN', 'OUT', 'ADJUST'] &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 10000000 &&
+             isNonNegNumber(data.unitCost) &&
+             data.note is string && data.note.size() <= 300 &&
+             data.reference is string && data.reference.size() <= 80 &&
+             isValidDateYmd(data.dateYmd) &&
+             isValidMonthYm(data.monthYm) &&
+             isValidTimestampBound(data.createdAt) &&
+             (!('updatedAt' in data) || isValidTimestampBound(data.updatedAt));
+    }
+
+    function isValidExpense(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             isNonNegNumber(data.amount) && data.amount <= 100000000000 &&
+             data.note is string && data.note.size() <= 400 &&
+             (!('paidFromDrawer' in data) || data.paidFromDrawer is bool) &&
+             isValidDateYmd(data.dateYmd) &&
+             isValidMonthYm(data.monthYm) &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidShift(data) {
+      return data.cashierName is string && data.cashierName.size() >= 1 && data.cashierName.size() <= 80 &&
+             data.status in ['OPEN', 'CLOSED'] &&
+             isNonNegNumber(data.openingCash) && data.openingCash <= 100000000000 &&
+             isNonNegNumber(data.expectedCash) && data.expectedCash <= 100000000000 &&
+             isNonNegNumber(data.actualCash) && data.actualCash <= 100000000000 &&
+             isNonNegNumber(data.cashSales) &&
+             isNonNegNumber(data.nonCashSales) &&
+             isNonNegNumber(data.drawerExpenses) &&
+             (data.variance is int || data.variance is float) &&
+             data.txCount is int && data.txCount >= 0 &&
+             data.notes is string && data.notes.size() <= 400 &&
+             data.openedAtMillis is int && data.openedAtMillis >= 0 &&
+             data.closedAtMillis is int && data.closedAtMillis >= 0 &&
+             isValidDateYmd(data.dateYmd) &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidStoreSettings(data) {
+      return data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100 &&
+             data.storeAddress is string && data.storeAddress.size() <= 240 &&
+             data.storePhone is string && data.storePhone.size() <= 30 &&
+             data.receiptFooter is string && data.receiptFooter.size() <= 240 &&
+             data.taxEnabled is bool &&
+             isPercent(data.taxPercent) &&
+             data.taxInclusive is bool &&
+             isPercent(data.globalDiscountPercent) &&
+             data.paperWidthMm in [58, 80] &&
+             data.printerName is string && data.printerName.size() <= 100 &&
+             data.printerAddress is string && data.printerAddress.size() <= 64 &&
+             (!('themeKey' in data) || (data.themeKey is string && data.themeKey in ['EMERALD', 'OCEAN', 'SUNSET', 'BERRY'])) &&
+             (!('fontKey' in data) || (data.fontKey is string && data.fontKey in ['JAKARTA', 'POPPINS', 'NUNITO', 'SORA'])) &&
+             isValidTimestampBound(data.createdAt) &&
+             isValidTimestampBound(data.updatedAt);
+    }
+
+    // --- User-Scoped Merchant Collections ---
+    match /users/{userId} {
+      // Products & Inventory
+      match /products/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(productId) &&
+                         incoming().keys().hasAll(['sku', 'name', 'category', 'unit', 'costPrice', 'sellPrice', 'discountPercent', 'stock', 'minStock', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['sku', 'name', 'category', 'unit', 'costPrice', 'sellPrice', 'discountPercent', 'stock', 'minStock', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidProduct(incoming());
+        allow update: if isOwner(userId) && isValidId(productId) &&
+                         isValidProduct(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'name', 'category', 'unit', 'costPrice', 'sellPrice', 'discountPercent', 'stock', 'minStock', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // Customers & Membership
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+                         incoming().keys().hasAll(['name', 'phone', 'tier', 'discountPercent', 'points', 'totalSpent', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'phone', 'tier', 'discountPercent', 'points', 'totalSpent', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming());
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'tier', 'discountPercent', 'points', 'totalSpent', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // POS Transactions (Sales & Receipts)
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(transactionId) &&
+                         incoming().keys().hasAll(['receiptNumber', 'customerId', 'customerName', 'customerPhone', 'items', 'itemCount', 'subtotal', 'productDiscount', 'memberDiscount', 'manualDiscount', 'taxPercent', 'taxAmount', 'taxInclusive', 'totalAmount', 'costOfGoodsTotal', 'grossProfit', 'paymentMethod', 'amountPaid', 'changeAmount', 'notes', 'dateYmd', 'monthYm', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['receiptNumber', 'customerId', 'customerName', 'customerPhone', 'items', 'itemCount', 'subtotal', 'productDiscount', 'memberDiscount', 'manualDiscount', 'taxPercent', 'taxAmount', 'taxInclusive', 'totalAmount', 'costOfGoodsTotal', 'grossProfit', 'paymentMethod', 'amountPaid', 'changeAmount', 'notes', 'dateYmd', 'monthYm', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming());
+        allow update: if isOwner(userId) && isValidId(transactionId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().receiptNumber == existing().receiptNumber &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'customerName', 'customerPhone', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Stock Movements (Barang Masuk / Keluar) — now supports owner edit & delete
+      match /stock_movements/{movementId} {
+        allow get: if isOwner(userId) && isValidId(movementId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(movementId) &&
+                         incoming().keys().hasAll(['productId', 'productName', 'movementType', 'quantity', 'unitCost', 'note', 'reference', 'dateYmd', 'monthYm', 'createdAt']) &&
+                         incoming().keys().hasOnly(['productId', 'productName', 'movementType', 'quantity', 'unitCost', 'note', 'reference', 'dateYmd', 'monthYm', 'createdAt', 'updatedAt']) &&
+                         isValidStockMovement(incoming());
+        allow update: if isOwner(userId) && isValidId(movementId) &&
+                         isValidStockMovement(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'movementType', 'quantity', 'unitCost', 'note', 'reference', 'dateYmd', 'monthYm', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(movementId);
+      }
+
+      // Operating Expenses (Laba Rugi & Pengeluaran Laci)
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(expenseId) &&
+                         incoming().keys().hasAll(['title', 'category', 'amount', 'note', 'dateYmd', 'monthYm', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'category', 'amount', 'note', 'paidFromDrawer', 'dateYmd', 'monthYm', 'createdAt', 'updatedAt']) &&
+                         isValidExpense(incoming());
+        allow update: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidExpense(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'note', 'paidFromDrawer', 'dateYmd', 'monthYm', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(expenseId);
+      }
+
+      // Cashier Shifts (Open / Tutup Shift & Uang Laci vs Sistem)
+      match /shifts/{shiftId} {
+        allow get: if isOwner(userId) && isValidId(shiftId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(shiftId) &&
+                         incoming().keys().hasAll(['cashierName', 'status', 'openingCash', 'expectedCash', 'actualCash', 'cashSales', 'nonCashSales', 'drawerExpenses', 'variance', 'txCount', 'notes', 'openedAtMillis', 'closedAtMillis', 'dateYmd', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['cashierName', 'status', 'openingCash', 'expectedCash', 'actualCash', 'cashSales', 'nonCashSales', 'drawerExpenses', 'variance', 'txCount', 'notes', 'openedAtMillis', 'closedAtMillis', 'dateYmd', 'createdAt', 'updatedAt']) &&
+                         isValidShift(incoming());
+        allow update: if isOwner(userId) && isValidId(shiftId) &&
+                         isValidShift(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().openedAtMillis == existing().openedAtMillis &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['cashierName', 'status', 'openingCash', 'expectedCash', 'actualCash', 'cashSales', 'nonCashSales', 'drawerExpenses', 'variance', 'txCount', 'notes', 'closedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(shiftId);
+      }
+
+      // Store, Theme, Font & Thermal Printer Settings
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+                         incoming().keys().hasAll(['storeName', 'storeAddress', 'storePhone', 'receiptFooter', 'taxEnabled', 'taxPercent', 'taxInclusive', 'globalDiscountPercent', 'paperWidthMm', 'printerName', 'printerAddress', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['storeName', 'storeAddress', 'storePhone', 'receiptFooter', 'taxEnabled', 'taxPercent', 'taxInclusive', 'globalDiscountPercent', 'paperWidthMm', 'printerName', 'printerAddress', 'themeKey', 'fontKey', 'createdAt', 'updatedAt']) &&
+                         isValidStoreSettings(incoming());
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+                         isValidStoreSettings(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'storeAddress', 'storePhone', 'receiptFooter', 'taxEnabled', 'taxPercent', 'taxInclusive', 'globalDiscountPercent', 'paperWidthMm', 'printerName', 'printerAddress', 'themeKey', 'fontKey', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+  }
+}
